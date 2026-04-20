@@ -1,0 +1,50 @@
+version: '3.8'
+
+services:
+  # Приложение парсера
+  parser:
+    build: .
+    container_name: bankruptcy_parser
+    volumes:
+      - ./data:/app/data
+      - ./logs:/app/logs
+    env_file:
+      - .env
+    environment:
+      - DATABASE_URL=postgresql://postgres:postgres@db:5432/bankruptcy
+      - LOG_FILE=/app/logs/parser.log
+      - INPUT_FILE=/app/data/input.xlsx
+    depends_on:
+      db:
+        condition: service_healthy
+    restart: unless-stopped
+    networks:
+      - parser-network
+
+  # PostgreSQL база данных
+  db:
+    image: postgres:15-alpine
+    container_name: bankruptcy_db
+    environment:
+      - POSTGRES_USER=postgres
+      - POSTGRES_PASSWORD=postgres
+      - POSTGRES_DB=bankruptcy
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    ports:
+      - "5432:5432"
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+    networks:
+      - parser-network
+    restart: unless-stopped
+
+volumes:
+  postgres_data:
+
+networks:
+  parser-network:
+    driver: bridge
